@@ -1,0 +1,117 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mimo Echo | صدى الصوت</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<script src="https://ahmedemad0311.github.io/Mimo-Assets/mimo-intro.js"></script>
+<style>*{margin:0;padding:0;box-sizing:border-box}
+:root{--ac:#ff4757;--ac2:#e11d2e;--bg:#0b0b0d;--card:#151518;--line:#26262b;--mut:#9aa0a6}
+body{background:radial-gradient(circle at 20% 0%,#1c0a0e,#0b0b0d 55%);color:#fff;font-family:Cairo,system-ui,Tahoma,sans-serif;min-height:100vh;overflow-x:hidden}
+.nav{position:sticky;top:0;z-index:50;backdrop-filter:blur(10px);background:#0b0b0dcc;border-bottom:1px solid var(--line)}
+.wrap{max-width:1000px;margin:0 auto;padding:0 16px}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:56px}
+.logo{font-weight:900;color:var(--ac)}
+.back{color:#cfd3d7;text-decoration:none;font-size:.85rem;border:1px solid var(--line);padding:6px 12px;border-radius:999px;transition:.2s}
+.back:hover{border-color:var(--ac);color:#fff}
+main{padding-bottom:40px}
+h1{font-size:clamp(1.25rem,5vw,1.9rem);margin:18px 0 4px}
+.sub{color:var(--mut);font-size:.88rem;margin-bottom:14px;line-height:1.7}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px;box-shadow:0 10px 30px #0006}
+canvas{display:block;width:100%;height:auto;border-radius:14px;background:#08080a;touch-action:none}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.btn{background:var(--ac);color:#fff;border:0;border-radius:12px;padding:10px 14px;font-family:inherit;font-weight:700;cursor:pointer;transition:.2s;font-size:.88rem;white-space:nowrap}
+.btn:hover{background:#ff5f6d}
+.btn.ghost{background:#1d1d22;border:1px solid var(--line);color:#e9e9e9}
+.btn:active{transform:scale(.96)}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0;font-size:.85rem;color:var(--mut)}
+input[type=range]{accent-color:var(--ac);width:120px}
+.chip{width:26px;height:26px;border-radius:50%;border:2px solid #fff3;cursor:pointer}
+.chip.on{border-color:#fff;transform:scale(1.1)}
+.msg{font-size:.82rem;color:#ffb4bb;min-height:18px;margin-top:6px}
+.foot{text-align:center;color:#5b5f66;font-size:.75rem;padding:18px 0}
+
+#cv{aspect-ratio:5/3;background:#08080a}
+.rec{display:inline-flex;align-items:center;gap:8px;font-weight:700}
+.dot{width:10px;height:10px;border-radius:50%;background:#555}
+.dot.on{background:#ff4757;animation:bl .9s infinite}
+@keyframes bl{50%{opacity:.2}}
+.big{font-size:clamp(1.6rem,7vw,2.4rem);font-weight:900;color:#fff;letter-spacing:1px}
+.lay{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.lay span{font-size:.75rem;background:#22222a;border:1px solid var(--line);padding:3px 9px;border-radius:999px;color:#cfd3d7}
+</style></head><body>
+<div class="nav"><div class="wrap"><div class="logo">🔊 Mimo Echo</div><a class="back" href="https://ahmedemad0311.github.io/Ahmed-Qunana-Portfolio/">← البورتفوليو</a></div></div>
+<main class="wrap">
+<h1>صدى الصوت 🔊</h1>
+<p class="sub">سجّل ٣ ثواني من صوتك، والموقع هيعكسها ويحوّلها لوب تقدر تكرره وتضيف عليه طبقات لحد ما يطلع بيت.</p>
+<div class="panel">
+<canvas id="cv"></canvas>
+<div class="row" style="justify-content:space-between">
+<span class="rec"><i class="dot" id="dot"></i><span id="st">جاهز</span></span>
+<span class="big" id="tm">0.0s</span>
+</div>
+<div class="lay" id="lay"></div>
+</div>
+<div class="tools">
+<button class="btn" id="rec">🎙️ سجّل ٣ ثواني</button>
+<button class="btn ghost" id="rev">🔁 اعكس</button>
+<button class="btn ghost" id="one">▶️ شغّل مرة</button>
+<button class="btn ghost" id="loop">🔄 لوب تشغيل</button>
+<button class="btn ghost" id="stop">⏹️ وقف الكل</button>
+<button class="btn ghost" id="clr">🧽 امسح التسجيل</button>
+</div>
+<div class="msg" id="msg">محتاج إذن الميكروفون عشان تسجّل.</div>
+<div class="foot">Mimo Echo · التسجيل بيتم في المتصفح وبس، مش بيتبعت لأي حتة</div>
+</main>
+<script>
+const cv=document.getElementById('cv'),g=cv.getContext('2d');
+let W=0,H=0,dpr=Math.min(2,window.devicePixelRatio||1);
+function fit(){const r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);g.setTransform(dpr,0,0,dpr,0,0)}
+let AC=null,an=null,stream=null,mr=null,chunks=[],buf=null,revB=null,loops=[],recTimer=null,t0=0;
+const soundOn=()=>{try{return localStorage.getItem('mimo_sfx')!=='0'}catch(e){return true}};
+function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();if(AC&&!an){an=AC.createAnalyser();an.fftSize=1024;an.connect(AC.destination)}return AC}
+const $=id=>document.getElementById(id);
+function msg(t){$('msg').textContent=t}
+function ui(){const has=!!buf;$('rev').disabled=!has;$('one').disabled=!has;$('loop').disabled=!has;document.querySelectorAll('.btn.ghost').forEach(b=>b.style.opacity=b.disabled?.45:1)}
+ui();
+$('rec').onclick=async()=>{
+ try{
+  if(!stream){stream=await navigator.mediaDevices.getUserMedia({audio:true})}
+ }catch(e){msg('مش قادر أوصل للميكروفون. اتأكد من إذن الميكروفون في المتصفح.');return}
+ ac();chunks=[];mr=new MediaRecorder(stream);
+ mr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+ mr.onstop=async()=>{
+  $('dot').classList.remove('on');$('st').textContent='بيعالج...';
+  const blob=new Blob(chunks,{type:chunks[0]?chunks[0].type:'audio/webm'});
+  try{
+   const ab=await blob.arrayBuffer();buf=await ac().decodeAudioData(ab);
+   revB=null;$('st').textContent='تم التسجيل ✅';msg('اضغط "اعكس" تسمع الصوت بالمقلوب.');ui();
+  }catch(e){$('st').textContent='فشل';msg('التسجيل مش اتقرأ. جرب تاني.')}
+ };
+ mr.start();$('dot').classList.add('on');$('st').textContent='بيسجّل...';t0=performance.now();
+ recTimer=setInterval(()=>{const s=(performance.now()-t0)/1000;$('tm').textContent=s.toFixed(1)+'s';if(s>=3){clearInterval(recTimer);try{mr.stop()}catch(e){}}},100);
+};
+function makeRev(b){const a=ac().createBuffer(b.numberOfChannels,b.length,b.sampleRate);for(let c=0;c<b.numberOfChannels;c++){const s=b.getChannelData(c),d=a.getChannelData(c);for(let i=0,l=b.length;i<l;i++)d[i]=s[l-1-i]}return a}
+$('rev').onclick=()=>{if(!buf)return;revB=makeRev(buf);msg('الصوت اتعكس 🔁 — دوس شغّل أو لوب.');play(false,false)};
+function play(loop,layer){
+ const a=ac();if(!a||!buf)return;
+ const src=a.createBufferSource();src.buffer=revB||buf;src.loop=!!loop;
+ const gn=a.createGain();gn.gain.value=.9;src.connect(gn);gn.connect(an);
+ src.start();
+ if(loop){loops.push(src);$('lay').innerHTML=loops.map((_,i)=>'<span>طبقة '+(i+1)+'</span>').join('');$('st').textContent='لوب شغال ×'+loops.length}
+ src.onended=()=>{if(!loop)$('st').textContent='خلص'}
+}
+$('one').onclick=()=>play(false,false);
+$('loop').onclick=()=>play(true,true);
+$('stop').onclick=()=>{loops.forEach(s=>{try{s.stop()}catch(e){}});loops=[];$('lay').innerHTML='';$('st').textContent='اتوقف'};
+$('clr').onclick=()=>{buf=null;revB=null;loops.forEach(s=>{try{s.stop()}catch(e){}});loops=[];$('lay').innerHTML='';$('tm').textContent='0.0s';$('st').textContent='جاهز';msg('امسح تمام، سجّل من جديد.');ui()};
+function draw(t){
+ g.clearRect(0,0,W,H);
+ g.fillStyle='#08080a';g.fillRect(0,0,W,H);
+ const bars=48,bw=W/bars;
+ if(an){const d=new Uint8Array(an.frequencyBinCount);an.getByteFrequencyData(d);
+  for(let i=0;i<bars;i++){const v=d[Math.floor(i*d.length/bars/3)]/255;const h=Math.max(3,v*H*0.85);const x=i*bw;
+   const gr=g.createLinearGradient(0,H,0,H-h);gr.addColorStop(0,'#ff4757');gr.addColorStop(1,'#ffb0b6');g.fillStyle=gr;
+   g.fillRect(x+bw*0.15,H-h,bw*0.7,h)}}
+ else{const k=(Math.sin(t/400)+1)/2;g.strokeStyle='rgba(255,71,87,.35)';g.lineWidth=2;g.beginPath();
+  for(let x=0;x<W;x++){const y=H/2+Math.sin(x/26+t/500)*H*0.16*k;x?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}
+ requestAnimationFrame(draw);
+}
+new ResizeObserver(fit).observe(cv);fit();requestAnimationFrame(draw);
+</script></body></html>
